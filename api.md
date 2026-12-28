@@ -262,6 +262,8 @@ Emitted whenever there is an error. Contains the error message as a string.
 
   - Values for `cue`, `cuelist`, and `cuepath` are all optional strings. If left blank ('') or not included in the object, those will not be included in the MIDI command that is generated.
 
+  - The `fire` command is different: `cue` is required and must be a macro number between 0 and 127, which is sent as a single byte. `cuelist` and `cuepath` are ignored. Any other value returns `{result: 'invalid-msc-message'}` and nothing is sent.
+
   - A response of `{result: 'msc-sent-successfully'}` indicates the MSC message was successfully sent. The `message` will also be returned containing the exact MIDI message that was sent, in decimal form.
 
 - Sysex MIDI Message
