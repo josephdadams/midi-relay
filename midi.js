@@ -242,6 +242,11 @@ function sendMIDI(midiObj, callback) {
 				midiObj.cuelist,
 				midiObj.cuepath,
 			)
+			if (message.length === 0) {
+				output.closePort()
+				callback({ result: 'invalid-msc-message' })
+				return
+			}
 			break
 		default:
 			callback({ result: 'invalid-midi-command' })
@@ -355,6 +360,16 @@ function BuildMSC(deviceId, commandFormat, command, cue, cueList, cuePath) {
 		default:
 			command_hex = 0x01
 			break
+	}
+
+	if (command === 'fire') {
+		//FIRE takes a single macro number byte (0-127), not an ASCII cue number, and has no cue list or path
+		const macro = String(cue ?? '').trim()
+		if (!/^\d+$/.test(macro) || Number(macro) > 0x7f) {
+			console.warn('MSC FIRE requires a macro number between 0 and 127, received:', cue)
+			return []
+		}
+		return [0xf0, 0x7f, deviceId_hex, 0x02, commandFormat_hex, command_hex, Number(macro), 0xf7]
 	}
 
 	if (cue !== '' && cue !== undefined) {
