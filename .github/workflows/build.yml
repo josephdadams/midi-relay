@@ -10,8 +10,11 @@ jobs:
     name: Build Desktop on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # Let the other platforms finish even if one fails
+      fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # windows-2022: node-gyp on Node 20 can't find Visual Studio on windows-latest, so midi won't compile
+        os: [windows-2022, macos-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v3
       - name: Setup Node.js
