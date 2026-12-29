@@ -43,6 +43,8 @@ if (currentTheme) {
 const socket = io()
 
 function onLoad() {
+	populateDropdowns()
+
 	socket.on('connect', function () {
 		// Connected
 		loadSettings()
@@ -286,6 +288,11 @@ function onLoad() {
 	socket.on('disconnect', function () {
 		console.log('disconnected')
 	})
+
+	// The socket may have connected before the page finished loading, in which case 'connect' won't fire again
+	if (socket.connected) {
+		loadSettings()
+	}
 }
 
 var selectedTriggerId = null
@@ -559,8 +566,6 @@ function loadSettings() {
 	//gets the latest list of MIDI Ports from the API
 	getMIDIInputs()
 	getTriggers()
-
-	populateDropdowns()
 }
 
 function getMIDIInputs() {
