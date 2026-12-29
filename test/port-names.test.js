@@ -10,7 +10,7 @@ const realPlatform = process.platform
 const realLoad = Module._load
 const midiPath = require.resolve('../midi.js')
 
-let outputs, inputs, openInputs, sent, fetched, settings, midi
+let outputs, inputs, openInputs, virtualInput, sent, fetched, settings, midi
 
 // Adds the number RtMidi would, given plain device names in port order
 const windows = (names) => names.map((name, i) => `${name} ${i}`)
@@ -56,6 +56,9 @@ class Input extends FakePort {
 		openInputs.delete(this.name)
 		super.closePort()
 	}
+	openVirtualPort() {
+		virtualInput = this
+	}
 }
 
 const fakes = {
@@ -89,8 +92,12 @@ function send(midiport) {
 
 // Plays a note into an open input and returns the URLs of the triggers it fired
 function play(inputName) {
+	return playInto(openInputs.get(inputName))
+}
+
+function playInto(input) {
 	fetched = []
-	openInputs.get(inputName).emit('message', 0, [0x90, 60, 100])
+	input.emit('message', 0, [0x90, 60, 100])
 	mock.timers.tick(1000)
 	return fetched
 }
@@ -112,6 +119,7 @@ beforeEach(() => {
 	openInputs = new Map()
 	sent = []
 	fetched = []
+	global.MIDIRelaysLog = []
 	delete require.cache[midiPath]
 	Module._load = (request, ...args) => fakes[request] ?? realLoad(request, ...args)
 	mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000_000 })
@@ -250,4 +258,37 @@ test('Windows: a disabled input stays disabled when renumbered, and can be enabl
 test('Windows: disabling one of two duplicate names leaves the other on', () => {
 	start('win32', { ins: windows(['Pad', 'Pad']), disabledInputs: ['Pad 1'] })
 	assert.deepEqual(openNames(), ['Pad 0'])
+})
+
+// How RtMidi lists the app's own virtual port on Linux: under a different client in each direction
+const linuxOwnInput = 'RtMidi Output Client:midi-relay 128:0'
+const linuxOwnOutput = 'RtMidi Input Client:midi-relay 129:0'
+
+test('Linux: messages sent to the virtual port fire its triggers', () => {
+	const triggers = [
+		trigger('midi-relay', 'http://old/'),
+		trigger('RtMidi Output Client:midi-relay 130:0', 'http://listed/'), // as saved by the trigger page, before a restart
+		trigger('Pad:Pad MIDI 1 20:0', 'http://pad/'),
+	]
+	start('linux', { ins: ['Pad:Pad MIDI 1 20:0', linuxOwnInput], triggers })
+	assert.ok(global.MIDI_INPUTS.some((port) => port.name === linuxOwnInput)) // what the trigger page offers
+	assert.deepEqual(playInto(virtualInput), ['http://old/', 'http://listed/'])
+})
+
+test('macOS: a message sent to the virtual port fires its trigger once', () => {
+	start('darwin', { ins: ['midi-relay'], triggers: [trigger('midi-relay')] })
+	assert.deepEqual(playInto(virtualInput), ['http://test/'])
+})
+
+test('macOS and Linux: a message the app sends to its own virtual port does not fire triggers', () => {
+	for (const [platform, outs, ins] of [
+		['darwin', ['midi-relay'], ['midi-relay']],
+		['linux', [linuxOwnOutput], [linuxOwnInput]],
+	]) {
+		delete require.cache[midiPath]
+		start(platform, { outs, ins, triggers: [trigger('midi-relay')] })
+		assert.equal(send('midi-relay'), 'midi-sent-successfully')
+		assert.deepEqual(playInto(virtualInput), [], platform)
+		assert.deepEqual(playInto(virtualInput), ['http://test/'], platform) // more than 300 ms later
+	}
 })

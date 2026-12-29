@@ -33,7 +33,7 @@ function createVirtualMIDIPort() {
 		virtualInput.on('message', (deltaTime, message) => {
 			console.log('virtual message received:')
 			console.log(message)
-			receiveMIDI('midi-relay', message)
+			receiveMIDI(virtualInputName(), message)
 		})
 
 		notifications.showNotification({
@@ -106,6 +106,11 @@ function findPort(ports, name) {
 		)
 	})
 	return matches.length === 1 ? matches[0] : undefined
+}
+
+// The virtual port's name in MIDI_INPUTS. Linux lists it as "RtMidi Output Client:midi-relay 128:0".
+function virtualInputName() {
+	return findPort(global.MIDI_INPUTS, 'midi-relay')?.name ?? 'midi-relay'
 }
 
 function isSameInput(savedName, inputName) {
@@ -302,7 +307,9 @@ function sendMIDI(midiObj, callback) {
 		portOutput.sendMessage(message)
 		// add bounceback entry (comma-joined like receive path)
 		const raw = Array.isArray(message) ? message.join(',') : String(message)
-		AddToLog(port.name, midiObj.midicommand, raw)
+		// Linux lists our virtual port under a different name for sending, so log the name it is received under
+		const isVirtual = stripPortNumber(port.name) === 'RtMidi Input Client:midi-relay'
+		AddToLog(isVirtual ? virtualInputName() : port.name, midiObj.midicommand, raw)
 		callback({ result: 'midi-sent-successfully', midiObj, message })
 	} catch (err) {
 		callback({ result: 'error', error: err.message })
