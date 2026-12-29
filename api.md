@@ -96,6 +96,13 @@ Refreshes the list of MIDI output ports, in case they have changed since midi-re
 Send a midi-relay object via `application/json` in a POST request to control midi-relay.
 You can also send it in a GET request with the properties as querystring parameters.
 
+If nothing was sent, the REST response is one of these instead of the success response listed for each type below. The HTTP status is still 200, so check `result`:
+
+- `{result: 'invalid-midi-port'}`: there is no output with that name
+- `{result: 'invalid-midi-command'}`: `midicommand` is not a supported type
+- `{result: 'invalid-msc-message'}`: the MSC message could not be built
+- `{result: 'error', error: 'message'}`: the MIDI port reported an error while sending
+
 ```javascript
 {
 	midiport: 'IAC Driver Bus 1',

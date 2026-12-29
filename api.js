@@ -52,7 +52,7 @@ class API {
 
 			util.sendMIDI(midiObj, function (result) {
 				let commandname = midiObj.midicommand + '-sent-successfully' //this is just a hack for older versions
-				res.send({ result: commandname })
+				res.send(result.result === 'midi-sent-successfully' ? { result: commandname } : result)
 			})
 		})
 
@@ -61,7 +61,7 @@ class API {
 
 			util.sendMIDI(midiObj, function (result) {
 				let commandname = midiObj.midicommand + '-sent-successfully' //this is just a hack for older versions
-				res.send({ result: commandname })
+				res.send(result.result === 'midi-sent-successfully' ? { result: commandname } : result)
 			})
 		})
 
