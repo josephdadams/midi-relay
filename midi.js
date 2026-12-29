@@ -80,6 +80,32 @@ function listPorts(device) {
 	return ports
 }
 
+// On Linux, RtMidi adds the ALSA address to each name ("Client:Port 20:0"), which can change when a device reconnects.
+// Other platforms add nothing: a number at the end is part of the device's own name.
+function stripPortNumber(name) {
+	return name.replace(/ \d+:\d+$/, '')
+}
+
+// Finds the port a saved or requested name refers to: the exact name, or else on Linux the only port with that name once
+// the address is ignored. If several could match there is no way to tell which was meant, so none is returned.
+function findPort(ports, name) {
+	if (typeof name !== 'string' || !name) return undefined
+
+	const exact = ports.find((port) => port.name === name)
+	if (exact || process.platform !== 'linux') return exact
+
+	const matches = ports.filter((port) => {
+		const baseName = stripPortNumber(port.name)
+		// before 3.6.0, names were only the "Port" part
+		return baseName === stripPortNumber(name) || baseName.endsWith(`:${name}`)
+	})
+	return matches.length === 1 ? matches[0] : undefined
+}
+
+function isSameInput(savedName, inputName) {
+	return savedName === inputName || findPort(global.MIDI_INPUTS, savedName)?.name === inputName
+}
+
 function GetPorts(showNotification) {
 	// If MIDI wasn't available when these were created they never find any ports, so try again
 	if (portOutput.getPortCount() === 0) portOutput = new midi.Output()
@@ -204,7 +230,8 @@ function refreshPorts(showNotification) {
 
 function sendMIDI(midiObj, callback) {
 	// Look the port up now: its index shifts whenever another device is connected or removed
-	const port = listPorts(portOutput).findLast(({ name }) => name === midiObj.midiport)
+	// Reversed because the last of several identical names is used
+	const port = findPort(listPorts(portOutput).reverse(), midiObj.midiport)
 	if (!port) {
 		callback({ result: 'invalid-midi-port' })
 		return
@@ -269,7 +296,7 @@ function sendMIDI(midiObj, callback) {
 		portOutput.sendMessage(message)
 		// add bounceback entry (comma-joined like receive path)
 		const raw = Array.isArray(message) ? message.join(',') : String(message)
-		AddToLog(midiObj.midiport, midiObj.midicommand, raw)
+		AddToLog(port.name, midiObj.midicommand, raw)
 		callback({ result: 'midi-sent-successfully', midiObj, message })
 	} catch (err) {
 		callback({ result: 'error', error: err.message })
@@ -511,17 +538,16 @@ function CleanUpLog() {
 	}
 }
 
+function openTriggerPort(triggerObj) {
+	const port = findPort(global.MIDI_INPUTS, triggerObj.midiport)
+	if (port && !port.opened) OpenPort(port.name)
+}
+
 function loadMIDITriggers() {
 	let Triggers = config.get('triggers') || []
 
 	for (let i = 0; i < Triggers.length; i++) {
-		let port = global.MIDI_INPUTS.find(({ name }) => name === Triggers[i].midiport)
-
-		if (port) {
-			if (!port.opened) {
-				OpenPort(Triggers[i].midiport)
-			}
-		}
+		openTriggerPort(Triggers[i])
 	}
 }
 
@@ -624,7 +650,7 @@ function processMIDI(midiObj) {
 		console.log('Checking triggers for matches...')
 		let matched = false
 		for (let i = 0; i < Triggers.length; i++) {
-			if (Triggers[i].midiport === midiObj.midiport && Triggers[i].midicommand === midiObj.midicommand) {
+			if (Triggers[i].midicommand === midiObj.midicommand && isSameInput(Triggers[i].midiport, midiObj.midiport)) {
 				switch (Triggers[i].midicommand) {
 					case 'noteon':
 					case 'noteoff':
@@ -879,15 +905,7 @@ function addTrigger(triggerObj) {
 	Triggers.push(triggerObj)
 	config.set('triggers', Triggers)
 
-	if (triggerObj.midiport) {
-		for (let i = 0; i < global.MIDI_INPUTS.length; i++) {
-			if (global.MIDI_INPUTS[i].name === triggerObj.midiport) {
-				if (!global.MIDI_INPUTS[i].opened) {
-					OpenPort(triggerObj.midiport)
-				}
-			}
-		}
-	}
+	openTriggerPort(triggerObj)
 }
 
 function updateTrigger(triggerObj) {
@@ -1017,15 +1035,7 @@ function updateTrigger(triggerObj) {
 	tempTriggers.push(triggerObj)
 	Triggers = Triggers.map((obj) => tempTriggers.find((o) => o.id === obj.id) || obj)
 
-	if (triggerObj.midiport) {
-		for (let i = 0; i < global.MIDI_INPUTS.length; i++) {
-			if (global.MIDI_INPUTS[i].name === triggerObj.midiport) {
-				if (!global.MIDI_INPUTS[i].opened) {
-					OpenPort(triggerObj.midiport)
-				}
-			}
-		}
-	}
+	openTriggerPort(triggerObj)
 
 	config.set('triggers', Triggers)
 }
@@ -1044,11 +1054,11 @@ function deleteTrigger(triggerID) {
 
 function toggleInputDisabled(inputName) {
 	let disabledInputs = config.get('disabledInputs') || []
-	const wasDisabled = disabledInputs.includes(inputName)
+	const wasDisabled = isInputDisabled(inputName)
 
 	// Toggle state
 	if (wasDisabled) {
-		disabledInputs = disabledInputs.filter((name) => name !== inputName)
+		disabledInputs = disabledInputs.filter((name) => !isSameInput(name, inputName))
 	} else {
 		disabledInputs.push(inputName)
 	}
@@ -1091,7 +1101,7 @@ function toggleInputDisabled(inputName) {
 
 function isInputDisabled(inputName) {
 	let disabledInputs = config.get('disabledInputs') || []
-	return disabledInputs.includes(inputName)
+	return disabledInputs.some((name) => isSameInput(name, inputName))
 }
 
 function shutdownMIDI() {

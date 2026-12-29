@@ -65,6 +65,18 @@ Returns the available MIDI Output ports.
 ]
 ```
 
+#### Port names
+
+On Windows and macOS, a `midiport` value, trigger or disabled input must match the port's name exactly.
+
+On Linux, each name ends in an ALSA address that can change when a device is reconnected or the computer restarts, e.g.
+`USB MIDI:USB MIDI MIDI 1 20:0`. The exact name is tried first. If no port has it, the address is ignored, and the port is
+used if exactly one matches. Names saved by versions before 3.6.0, which were only the port part (`USB MIDI MIDI 1`), work
+the same way.
+
+If several connected Linux devices share a name, only the exact name works. midi-relay can't tell such devices apart when
+their addresses change, or when only one of them is connected.
+
 ### REST: `/refresh`: GET
 
 ### socket.io: 'refresh'

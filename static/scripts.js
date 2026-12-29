@@ -673,6 +673,10 @@ function ShowEditTrigger(id) {
 					break
 				}
 			}
+			if (selectMIDIPort.selectedIndex === 0 && triggers[i].midiport) {
+				// Not a current port name: list it anyway, so saving the trigger doesn't clear its port
+				selectMIDIPort.add(new Option(triggers[i].midiport, triggers[i].midiport, false, true))
+			}
 
 			for (let j = 0; j < selectMIDIMessageType.options.length; j++) {
 				if (selectMIDIMessageType.options[j].value === triggers[i].midicommand) {
