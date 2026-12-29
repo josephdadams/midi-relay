@@ -558,6 +558,11 @@ function receiveMIDI(portName, message) {
 			midiObj.note = data1
 			midiObj.velocity = data2
 			break
+		case 10:
+			midiObj.midicommand = 'aftertouch'
+			midiObj.note = data1
+			midiObj.value = data2
+			break
 		case 11:
 			midiObj.midicommand = 'cc'
 			midiObj.controller = data1
