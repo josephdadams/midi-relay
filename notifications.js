@@ -18,7 +18,22 @@ if (process.versions.electron) {
 const lastShown = new Map()
 const RATE_LIMIT_MS = 1000
 
+const ICON_SIZE = 256
+let cachedIcon = null
+
 function getIcon() {
+  // On Windows, Electron saves the icon of every notification as a new PNG in the temp folder and keeps it until the
+  // app exits. Leave it out: Windows already shows the app's own icon.
+  if (process.platform === 'win32') return undefined
+
+  if (!cachedIcon) {
+    const icon = loadIcon()
+    if (icon) cachedIcon = icon.resize({ width: ICON_SIZE, height: ICON_SIZE })
+  }
+  return cachedIcon || undefined
+}
+
+function loadIcon() {
   if (!nativeImage) return undefined
 
   try {
@@ -78,9 +93,11 @@ function showNotification(notificationObj = {}) {
   const options = {
     title,
     body,
-    icon: getIcon(),
     silent: true,
   }
+
+  const icon = getIcon()
+  if (icon) options.icon = icon
 
   if (process.platform === 'darwin' && body) {
     options.subtitle = body
