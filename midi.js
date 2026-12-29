@@ -243,27 +243,36 @@ function sendMIDI(midiObj, callback) {
 	}
 
 	let message = []
+	// GET requests pass every value as a string, so convert before doing math on them
+	const channel = Number(midiObj.channel)
+	const note = Number(midiObj.note)
+	const controller = Number(midiObj.controller)
+	const value = Number(midiObj.value)
+	const velocityExcluded = [undefined, null, ''].includes(midiObj.velocity)
 
 	switch (midiObj.midicommand.toLowerCase()) {
 		case 'noteon':
-			message = [0x90 + midiObj.channel, midiObj.note, midiObj.velocity || 127]
+			message = [0x90 + channel, note, velocityExcluded ? 127 : Number(midiObj.velocity)]
 			break
 		case 'noteoff':
-			message = [0x80 + midiObj.channel, midiObj.note, midiObj.velocity || 0]
+			message = [0x80 + channel, note, Number(midiObj.velocity) || 0]
+			break
+		case 'aftertouch':
+			message = [0xa0 + channel, note, value]
 			break
 		case 'cc':
-			message = [0xb0 + midiObj.channel, midiObj.controller, midiObj.value]
+			message = [0xb0 + channel, controller, value]
 			break
 		case 'pc':
-			message = [0xc0 + midiObj.channel, midiObj.value]
+			message = [0xc0 + channel, value]
 			break
 		case 'pressure':
-			message = [0xd0 + midiObj.channel, midiObj.value]
+			message = [0xd0 + channel, value]
 			break
 		case 'pitchbend':
-			const lsb = midiObj.value & 0x7f
-			const msb = (midiObj.value >> 7) & 0x7f
-			message = [0xe0 + midiObj.channel, lsb, msb]
+			const lsb = value & 0x7f
+			const msb = (value >> 7) & 0x7f
+			message = [0xe0 + channel, lsb, msb]
 			break
 		case 'sysex':
 			const parts = (midiObj.message || '')
@@ -593,6 +602,11 @@ function receiveMIDI(portName, message) {
 			midiObj.midicommand = 'noteon'
 			midiObj.note = data1
 			midiObj.velocity = data2
+			break
+		case 10:
+			midiObj.midicommand = 'aftertouch'
+			midiObj.note = data1
+			midiObj.value = data2
 			break
 		case 11:
 			midiObj.midicommand = 'cc'
