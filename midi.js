@@ -52,44 +52,43 @@ function createVirtualMIDIPort() {
 }
 
 const inputMap = new Map()
-const outputMap = new Map()
+
+// Reused for listing ports and sending. The native objects are only released when garbage collected, and on Linux each
+// one holds an ALSA sequencer client (a limited resource), so creating them for every scan or message can run out.
+let portOutput = new midi.Output()
+let portInput = new midi.Input()
+
+let lastPortList = ''
+
+// Lists the ports a device object can see, as { index, name }
+function listPorts(device) {
+	const ports = []
+	for (let i = 0; i < device.getPortCount(); i++) {
+		let name = ''
+		try {
+			name = device.getPortName(i)
+		} catch (error) {
+			console.warn(`Error getting port name at index ${i}:`, error)
+			continue // Skip this port if there's an error
+		}
+
+		// ALSA lists the sending end of an open output as an input. Opening it would echo back what we send.
+		if (process.platform === 'linux' && name.startsWith('RtMidi Output Client:RtMidi Output ')) continue
+
+		ports.push({ index: i, name })
+	}
+	return ports
+}
 
 function GetPorts(showNotification) {
-	global.MIDI_OUTPUTS = []
-	global.MIDI_INPUTS = []
+	// If MIDI wasn't available when these were created they never find any ports, so try again
+	if (portOutput.getPortCount() === 0) portOutput = new midi.Output()
+	if (portInput.getPortCount() === 0) portInput = new midi.Input()
 
-	outputMap.clear()
+	global.MIDI_OUTPUTS = listPorts(portOutput).map(({ name }) => ({ id: name, name }))
+	global.MIDI_INPUTS = listPorts(portInput).map(({ name }) => ({ id: name, name, opened: inputMap.has(name) }))
 
-	const output = new midi.Output()
-	const input = new midi.Input()
-
-	for (let i = 0; i < output.getPortCount(); i++) {
-		let name = ''
-		try {
-			name = output.getPortName(i)
-		} catch (error) {
-			console.warn(`Error getting output port name at index ${i}:`, error)
-			continue // Skip this port if there's an error
-		}
-
-		global.MIDI_OUTPUTS.push({ id: name, name })
-		outputMap.set(name, i)
-	}
-
-	// Build current port-name sets
-	const currentInputs = new Set()
-	for (let i = 0; i < input.getPortCount(); i++) {
-		let name = ''
-		try {
-			name = input.getPortName(i)
-		} catch (error) {
-			console.warn(`Error getting input port name at index ${i}:`, error)
-			continue // Skip this port if there's an error
-		}
-		currentInputs.add(name)
-		const opened = inputMap.has(name)
-		global.MIDI_INPUTS.push({ id: name, name, opened })
-	}
+	const currentInputs = new Set(global.MIDI_INPUTS.map((port) => port.name))
 
 	// Close & remove any inputs that no longer exist
 	for (const [name, inst] of inputMap.entries()) {
@@ -108,6 +107,13 @@ function GetPorts(showNotification) {
 	portsToOpen.forEach((p) => OpenPort(p.name))
 
 	loadMIDITriggers()
+
+	const portList = JSON.stringify([global.MIDI_OUTPUTS, global.MIDI_INPUTS])
+	const changed = portList !== lastPortList
+	lastPortList = portList
+
+	// The periodic rescan passes false: stay quiet and leave the menu alone unless something changed
+	if (showNotification === false && !changed) return
 
 	let bodyText = global.MIDI_OUTPUTS.map((port) => port.name).join('\n')
 	notifications.showNotification({
@@ -154,6 +160,12 @@ function OpenPort(portName) {
 		if (inputPortName === portName) {
 			try {
 				input.openPort(i)
+				if (!input.isPortOpen()) {
+					// the native module doesn't throw when a port can't be opened, e.g. in use by another app on Windows
+					input.closePort()
+					console.warn(`Unable to open MIDI port ${portName}. It may be in use by another application.`)
+					break
+				}
 				input.ignoreTypes(false, false, false)
 
 				drainingInputs.set(portName, Date.now() + DRAIN_MS)
@@ -173,7 +185,6 @@ function OpenPort(portName) {
 				notifications.showNotification({
 					title: `MIDI Port Opened: ${portName}`,
 					body: `MIDI Port Opened: ${portName}`,
-					showNotification: true,
 				})
 			} catch (err) {
 				console.warn(`Error opening MIDI port ${portName}:`, err)
@@ -187,19 +198,17 @@ function refreshPorts(showNotification) {
 	try {
 		GetPorts(showNotification)
 	} catch (error) {
-		//emit error
+		console.warn('Error refreshing MIDI ports:', error)
 	}
 }
 
 function sendMIDI(midiObj, callback) {
-	const portIndex = outputMap.get(midiObj.midiport)
-	if (typeof portIndex !== 'number') {
+	// Look the port up now: its index shifts whenever another device is connected or removed
+	const port = listPorts(portOutput).findLast(({ name }) => name === midiObj.midiport)
+	if (!port) {
 		callback({ result: 'invalid-midi-port' })
 		return
 	}
-
-	const output = new midi.Output()
-	output.openPort(portIndex)
 
 	let message = []
 
@@ -243,7 +252,6 @@ function sendMIDI(midiObj, callback) {
 				midiObj.cuepath,
 			)
 			if (message.length === 0) {
-				output.closePort()
 				callback({ result: 'invalid-msc-message' })
 				return
 			}
@@ -254,7 +262,11 @@ function sendMIDI(midiObj, callback) {
 	}
 
 	try {
-		output.sendMessage(message)
+		portOutput.openPort(port.index)
+		if (!portOutput.isPortOpen()) {
+			throw new Error(`Unable to open MIDI port ${midiObj.midiport}`)
+		}
+		portOutput.sendMessage(message)
 		// add bounceback entry (comma-joined like receive path)
 		const raw = Array.isArray(message) ? message.join(',') : String(message)
 		AddToLog(midiObj.midiport, midiObj.midicommand, raw)
@@ -262,7 +274,7 @@ function sendMIDI(midiObj, callback) {
 	} catch (err) {
 		callback({ result: 'error', error: err.message })
 	} finally {
-		output.closePort()
+		portOutput.closePort()
 	}
 }
 
@@ -1111,8 +1123,8 @@ module.exports = {
 		sendMIDI(midiObj, callback)
 	},
 
-	refreshPorts() {
-		refreshPorts()
+	refreshPorts(showNotification) {
+		refreshPorts(showNotification)
 	},
 
 	addTrigger(triggerObj) {
