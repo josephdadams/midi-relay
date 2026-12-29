@@ -95,9 +95,14 @@ class API {
 
 			socket.on('sendmidi', function (midiObj) {
 				if (midiObj) {
-					util.sendMIDI(midiObj, function (result) {
-						socket.emit('result', result)
-					})
+					try {
+						util.sendMIDI(midiObj, function (result) {
+							socket.emit('result', result)
+						})
+					} catch (error) {
+						// a malformed message must not become an uncaught exception
+						socket.emit('result', { result: 'error', error: error.message })
+					}
 				}
 			})
 

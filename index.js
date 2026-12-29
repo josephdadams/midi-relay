@@ -1,5 +1,10 @@
 'use strict'
 
+// When midi-relay is started from a script or terminal that later closes, stdout/stderr become broken pipes.
+// Logging must not take the app down, so ignore write errors on them.
+process.stdout.on('error', () => {})
+process.stderr.on('error', () => {})
+
 const config = require('./config.js')
 const util = require('./util.js')
 const API = require('./api.js')
@@ -88,7 +93,27 @@ const contextMenu = require('electron-context-menu')
 global.tray = undefined
 global.win = undefined
 
-unhandled()
+// Report unhandled errors without a dialog: it is modal and would freeze MIDI and the API until someone clicks it
+let lastErrorMessage = null
+let lastErrorAt = 0
+
+unhandled({
+	showDialog: false,
+	logger: (error) => {
+		console.error(error)
+
+		// don't repeat the same error more than once a minute
+		if (error.message === lastErrorMessage && Date.now() - lastErrorAt < 60000) return
+		lastErrorMessage = error.message
+		lastErrorAt = Date.now()
+
+		notifications.showNotification({
+			title: 'midi-relay Error',
+			body: error.message,
+			showNotification: true,
+		})
+	},
+})
 contextMenu()
 
 app.setAppUserModelId(config.get('appUserModelId'))
