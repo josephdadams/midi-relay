@@ -132,18 +132,32 @@ class API {
 			})
 		})
 
-		try {
-			httpServer.listen(port)
+		let listenErrorShown = false
+
+		httpServer.on('listening', () => {
 			console.log('REST/Socket.io API server started on: ' + port)
-		} catch (error) {
-			if (error.code === 'EADDRINUSE') {
+		})
+
+		httpServer.on('error', (error) => {
+			if (error.code !== 'EADDRINUSE') throw error
+
+			if (!listenErrorShown) {
+				listenErrorShown = true
 				notifications.showNotification({
 					title: 'Error',
-					body: 'Unable to start server. is midi-relay already running?',
+					body: `Unable to start server on port ${port}. Is midi-relay already running?`,
 					showNotification: true,
 				})
 			}
-		}
+
+			// Headless: exit and let the service manager restart us
+			if (!process.versions.electron) throw error
+
+			// Desktop: keep trying, the port may be released by a copy that is still shutting down
+			setTimeout(() => httpServer.listen(port), 5000)
+		})
+
+		httpServer.listen(port)
 
 		util.startUp()
 	}
