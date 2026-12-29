@@ -80,30 +80,24 @@ function listPorts(device) {
 	return ports
 }
 
-// RtMidi adds a number to each name that changes as devices come and go: "Name 1" (the port index) on Windows,
-// "Client:Port 20:0" (the ALSA address) on Linux
+// On Linux, RtMidi adds the ALSA address to each name ("Client:Port 20:0"), which can change when a device reconnects.
+// Other platforms add nothing: a number at the end is part of the device's own name.
 function stripPortNumber(name) {
-	if (process.platform === 'win32') return name.replace(/ \d+$/, '')
-	if (process.platform === 'linux') return name.replace(/ \d+:\d+$/, '')
-	return name
+	return name.replace(/ \d+:\d+$/, '')
 }
 
-// Finds the port a saved or requested name refers to: the exact name, or else the only port with that name once the
-// number is ignored. If several could match there is no way to tell which was meant, so none is returned.
+// Finds the port a saved or requested name refers to: the exact name, or else on Linux the only port with that name once
+// the address is ignored. If several could match there is no way to tell which was meant, so none is returned.
 function findPort(ports, name) {
 	if (typeof name !== 'string' || !name) return undefined
 
 	const exact = ports.find((port) => port.name === name)
-	if (exact) return exact
+	if (exact || process.platform !== 'linux') return exact
 
 	const matches = ports.filter((port) => {
 		const baseName = stripPortNumber(port.name)
-		return (
-			baseName === name ||
-			baseName === stripPortNumber(name) ||
-			// before 3.6.0, names on Linux were only the "Port" part
-			(process.platform === 'linux' && baseName.endsWith(`:${name}`))
-		)
+		// before 3.6.0, names were only the "Port" part
+		return baseName === stripPortNumber(name) || baseName.endsWith(`:${name}`)
 	})
 	return matches.length === 1 ? matches[0] : undefined
 }

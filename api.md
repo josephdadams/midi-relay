@@ -67,17 +67,15 @@ Returns the available MIDI Output ports.
 
 #### Port names
 
-On Windows and Linux, a number that can change as devices are connected or removed is added to each name: the port index
-on Windows (`loopMIDI Port 1`), and the ALSA address on Linux (`USB MIDI:USB MIDI MIDI 1 20:0`).
+On Windows and macOS, a `midiport` value, trigger or disabled input must match the port's name exactly.
 
-A `midiport` value, trigger or disabled input is matched to a port by its exact name first. If no port has that name, the
-number is ignored, and the port is used if exactly one matches. So `loopMIDI Port 1` and `loopMIDI Port` both find
-`loopMIDI Port 2`. Names saved by versions before 3.6.0, which had no number, work the same way.
+On Linux, each name ends in an ALSA address that can change when a device is reconnected or the computer restarts, e.g.
+`USB MIDI:USB MIDI MIDI 1 20:0`. The exact name is tried first. If no port has it, the address is ignored, and the port is
+used if exactly one matches. Names saved by versions before 3.6.0, which were only the port part (`USB MIDI MIDI 1`), work
+the same way.
 
-If several connected devices share a name, only the exact name works. midi-relay can't tell such devices apart when their
-numbers change, or when only one of them is connected. Give them different names if possible.
-
-On macOS, names must match exactly.
+If several connected Linux devices share a name, only the exact name works. midi-relay can't tell such devices apart when
+their addresses change, or when only one of them is connected.
 
 ### REST: `/refresh`: GET
 
