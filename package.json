@@ -72,7 +72,7 @@
 	},
 	"dependencies": {
 		"body-parser": "^1.18.3",
-		"conf": "^15.1.0",
+		"conf": "^10.2.0",
 		"electron-context-menu": "^3.0.0",
 		"electron-debug": "^3.2.0",
 		"electron-positioner": "^4.1.0",

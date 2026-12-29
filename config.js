@@ -1,8 +1,13 @@
 'use strict'
-const Conf = require('conf').default
+const Conf = require('conf')
+
+// The desktop app keeps its settings in Electron's userData folder, where every release up to 3.6.1 stored them.
+// Headless mode has no Electron, so conf picks the per-user config folder from the project name.
+const cwd = process.versions.electron ? require('electron').app.getPath('userData') : undefined
 
 module.exports = new Conf({
 	projectName: 'midi-relay',
+	cwd,
 	defaults: {
 		appUserModelId: 'com.josephadams.midi-relay',
 		apiPort: 4000,
