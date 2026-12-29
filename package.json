@@ -10,6 +10,7 @@
 	"main": "index.js",
 	"scripts": {
 		"start": "electron .",
+		"test": "node --test",
 		"format": "prettier -w .",
 		"lint:raw": "eslint --ext .ts --ext .js --ignore-pattern dist --ignore-pattern pkg",
 		"lint": "yarn lint:raw .",

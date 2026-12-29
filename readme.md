@@ -111,6 +111,12 @@ On macOS / Windows (Electron GUI):
 yarn start
 ```
 
+Run the tests (Node 20 or newer, no MIDI devices needed):
+
+```bash
+yarn test
+```
+
 ---
 
 # 📡 API Example
