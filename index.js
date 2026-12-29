@@ -153,10 +153,18 @@ const createMainWindow = async () => {
 }
 
 if (!app.requestSingleInstanceLock()) {
+	// Already running: stop here so this copy doesn't open a window while it is quitting
 	app.quit()
+	return
 }
 
 app.on('second-instance', () => {
+	notifications.showNotification({
+		title: 'midi-relay is already running',
+		body: `Use the midi-relay icon in the ${is.macos ? 'menu bar' : 'system tray'}.`,
+		showNotification: true,
+	})
+
 	if (global.win) {
 		if (global.win.isMinimized()) {
 			global.win.restore()
@@ -178,7 +186,13 @@ app.on('activate', async () => {
 ;(async () => {
 	await app.whenReady()
 
-	global.win = await createMainWindow()
+	try {
+		await createMainWindow()
+	} catch (error) {
+		// This window only shows the license, so MIDI and the API can run without it
+		console.error('Unable to load the license window:', error)
+		if (global.win) global.win.destroy()
+	}
 
 	const icon = nativeImage.createFromDataURL(config.get('icon'))
 	global.tray = new Tray(icon.resize({ width: 24, height: 24 }))
