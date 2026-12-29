@@ -42,6 +42,14 @@ if (currentTheme) {
 
 const socket = io()
 
+// The server ignores trigger changes while remote control is off, so don't let a filled-in form be submitted and lost
+socket.on('control_status', function (allowed) {
+	document.getElementById('controlOff').hidden = allowed
+	for (const id of ['btnAddTrigger', 'btnEditTrigger', 'btnImport_Triggers']) {
+		document.getElementById(id).disabled = !allowed
+	}
+})
+
 function onLoad() {
 	socket.on('connect', function () {
 		// Connected
