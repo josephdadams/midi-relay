@@ -1,7 +1,7 @@
 {
 	"name": "midi-relay",
 	"productName": "midi-relay",
-	"version": "3.7.0",
+	"version": "3.7.1",
 	"author": {
 		"name": "Joseph Adams",
 		"email": "joseph@josephadams.dev"
