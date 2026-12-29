@@ -79,10 +79,23 @@ Refreshes the list of MIDI output ports, in case they have changed since midi-re
 
 ### REST: `/sendmidi`: POST or GET
 
-### socket.io: 'midirelay'
+### socket.io: 'sendmidi'
 
 Send a midi-relay object via `application/json` in a POST request to control midi-relay.
 You can also send it in a GET request with the properties as querystring parameters.
+
+`midiport` must exactly match a name returned by `/midi_outputs`.
+
+Over socket.io, the outcome is returned in a `result` event:
+
+- `{result: 'midi-sent-successfully', midiObj, message}`
+- `{result: 'invalid-midi-port'}`: there is no output with that name
+- `{result: 'invalid-midi-command'}`
+- `{result: 'invalid-msc-message'}`
+- `{result: 'error', error}`: the message could not be sent
+
+The REST response is always `{result: '<midicommand>-sent-successfully'}`, for compatibility with older clients. It does
+not report these failures, so use socket.io if you need to know the outcome.
 
 ```javascript
 {
