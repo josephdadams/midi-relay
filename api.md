@@ -84,7 +84,7 @@ Refreshes the list of MIDI output ports, in case they have changed since midi-re
 Send a midi-relay object via `application/json` in a POST request to control midi-relay.
 You can also send it in a GET request with the properties as querystring parameters.
 
-`midiport` must exactly match a name returned by `/midi_outputs`.
+Use a name returned by `/midi_outputs` for `midiport`.
 
 Over socket.io, the outcome is returned in a `result` event:
 

@@ -127,7 +127,7 @@ Send MIDI via HTTP POST to `http://localhost:4000/sendmidi`:
 }
 ```
 
-`midiport` must match an output name exactly. The names are listed in the app's `MIDI Outputs` menu and at
+Use one of the MIDI output names for `midiport`. They are listed in the app's `MIDI Outputs` menu and at
 `http://localhost:4000/midi_outputs`. Channels are zero-based, so `0` is MIDI channel 1.
 
 Full documentation:
