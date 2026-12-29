@@ -146,8 +146,8 @@ virtual MIDI cable: midi-relay sends into one end and the program listens to the
 
 1.  Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add a port, e.g. `loopMIDI Port`
 2.  In midi-relay's tray menu, choose `Rescan for MIDI Ports`
-3.  Send to the loopMIDI port. Windows port names get a number added, e.g. `loopMIDI Port 1`, so copy the name from the
-    `MIDI Outputs` menu, or pick it from the port list in the Companion module
+3.  Send to the loopMIDI port, using its name from the `MIDI Outputs` menu, or pick it from the port list in the
+    Companion module
 4.  In the receiving program, select the loopMIDI port as its MIDI **input**
 
 For example, with Companion on PC 1, and midi-relay and MyDMX on PC 2: install loopMIDI on PC 2, point the Companion
