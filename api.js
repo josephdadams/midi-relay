@@ -14,6 +14,9 @@ let server = null
 let httpServer = null
 let io = null
 
+// socket.io events that are ignored while remote control is turned off
+const CONTROL_EVENTS = ['sendmidi', 'refresh', 'trigger_add', 'trigger_update', 'trigger_delete']
+
 class API {
 	static start(port) {
 		//starts the REST API
@@ -36,6 +39,12 @@ class API {
 
 		server.get('/control_status', function (req, res) {
 			res.send({ control_status: config.get('allowControl') })
+		})
+
+		// routes that send MIDI or change something stop here while remote control is turned off
+		server.all(['/refresh', '/sendmidi'], function (req, res, next) {
+			if (config.get('allowControl')) return next()
+			res.send({ control_status: false })
 		})
 
 		server.get('/midi_outputs', function (req, res) {
@@ -76,6 +85,11 @@ class API {
 		io.sockets.on('connection', (socket) => {
 			let ipAddr = socket.handshake.address
 			socket.emit('control_status', config.get('allowControl'))
+
+			socket.use(([event], next) => {
+				if (!CONTROL_EVENTS.includes(event) || config.get('allowControl')) return next()
+				socket.emit('control_status', false)
+			})
 
 			socket.on('version', function () {
 				socket.emit('version', VERSION)

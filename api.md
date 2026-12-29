@@ -12,9 +12,13 @@ It is possible to disable remote control within the context menu of the midi-rel
 }
 ```
 
+This applies to `/sendmidi` and `/refresh`, which then do nothing. Requests that only read information, such as `/version` and `/midi_outputs`, still work. Incoming MIDI still runs triggers, but a trigger that calls midi-relay's own `/sendmidi` is blocked like any other request.
+
 ## socket.io API
 
 Upon connection, the server will emit the `control_status` event to let the client know whether or not remote control is available. This will be emitted any time it is changed. It can also be requested by the client at any time by emitting a `control_status` event. A boolean is returned, with `true` meaning it is enabled, and `false` being disabled.
+
+While remote control is disabled, the `sendmidi`, `refresh`, `trigger_add`, `trigger_update` and `trigger_delete` events do nothing, and the server replies to each with `control_status` (`false`). This means triggers can't be changed in the web interface either.
 
 ## Available Methods
 
