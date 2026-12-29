@@ -32,6 +32,8 @@ Returns the version of midi-relay currently running.
 {version: 3.0.0}
 ```
 
+Over socket.io, the `version` event sent back contains only the version string.
+
 ### REST: `/control_status`: GET
 
 ### socket.io: 'control_status'
@@ -43,6 +45,8 @@ Returns whether remote control is currently enabled or not in midi-relay
 	control_status: true
 }
 ```
+
+Over socket.io, the `control_status` event sent back contains only the boolean.
 
 ### REST: `/midi_outputs`: GET
 
@@ -89,9 +93,11 @@ Refreshes the list of MIDI output ports, in case they have changed since midi-re
 }
 ```
 
+Over socket.io, nothing is sent back. Emit `midi_outputs` to get the updated list.
+
 ### REST: `/sendmidi`: POST or GET
 
-### socket.io: 'midirelay'
+### socket.io: 'sendmidi'
 
 Send a midi-relay object via `application/json` in a POST request to control midi-relay.
 You can also send it in a GET request with the properties as querystring parameters.
@@ -106,9 +112,17 @@ You can also send it in a GET request with the properties as querystring paramet
 }
 ```
 
-### socket.io: `error`:
+### socket.io: `result`
 
-Emitted whenever there is an error. Contains the error message as a string.
+Sent back to the client that emitted `sendmidi`, with the outcome of that message. Contains an object whose `result` is one of:
+
+- `midi-sent-successfully`: the message was sent. This is the same for every `midicommand`. The object also contains `midiObj` (the object you sent) and `message` (the MIDI bytes that were sent, in decimal form).
+- `invalid-midi-port`: no MIDI output port has the name given in `midiport`.
+- `invalid-midi-command`: the `midicommand` is not supported.
+- `invalid-msc-message`: the MSC message could not be built from the values given.
+- `error`: the message could not be sent. The object also contains `error`, the error message as a string.
+
+There is no separate `error` event.
 
 ### Supported MIDI Relay Types
 
