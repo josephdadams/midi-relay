@@ -72,26 +72,20 @@
 		"generateUpdatesFilesForAllChannels": false
 	},
 	"dependencies": {
-		"body-parser": "^1.18.3",
 		"conf": "^10.2.0",
 		"electron-context-menu": "^3.0.0",
-		"electron-debug": "^3.2.0",
-		"electron-positioner": "^4.1.0",
 		"electron-unhandled": "^3.0.2",
-		"electron-updater": "^6.3.0",
 		"electron-util": "^0.15.1",
 		"express": "^4.18.1",
-		"jquery": "^3.3.1",
-		"lodash": "^4.17.21",
+		"lodash": "^4.18.1",
 		"mdns-js": "^1.0.3",
 		"midi": "^2.0.0",
-		"request": "^2.88.2",
 		"socket.io": "^4.5.1"
 	},
 	"devDependencies": {
 		"@electron/notarize": "^2.5.0",
 		"@electron/rebuild": "^3.3.0",
-		"electron": "^25.8.4",
+		"electron": "^43.10.1",
 		"electron-builder": "^25.1.8",
 		"prettier": "^3.3.3"
 	},
